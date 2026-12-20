@@ -38,3 +38,7 @@ export function shiftDateKey(dateKey, deltaDays) {
   const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
   return dt.toISOString().slice(0, 10);
 }
+// Returns today's "YYYY-MM-DD" date key in IST
+export function todayIST() {
+  return toISTDateKey(new Date());
+}
