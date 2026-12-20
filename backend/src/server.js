@@ -7,6 +7,7 @@ import authRoutes from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import codingRoutes from './routes/coding.routes.js';
 import leaderboardRoutes from './routes/leaderboard.routes.js';
+import jobsRoutes from './routes/jobs.routes.js';
 
 initDatabase();
 
@@ -41,7 +42,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/coding', codingRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
-// app.use('/api/jobs', jobsRoutes);
+app.use('/api/jobs', jobsRoutes);
 
 app.listen(PORT, () => {
   console.log(`[API] Server running on http://localhost:${PORT} (TZ: ${process.env.TZ || 'Asia/Kolkata'})`);
