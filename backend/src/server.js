@@ -5,6 +5,8 @@ import cookieParser from 'cookie-parser';
 import { db, initDatabase } from './db/index.js';
 import authRoutes from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import codingRoutes from './routes/coding.routes.js';
+import leaderboardRoutes from './routes/leaderboard.routes.js';
 
 initDatabase();
 
@@ -37,9 +39,9 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
-// app.use('/api/coding', codingRoutes);
+app.use('/api/coding', codingRoutes);
+app.use('/api/leaderboard', leaderboardRoutes);
 // app.use('/api/jobs', jobsRoutes);
-// app.use('/api/leaderboard', leaderboardRoutes);
 
 app.listen(PORT, () => {
   console.log(`[API] Server running on http://localhost:${PORT} (TZ: ${process.env.TZ || 'Asia/Kolkata'})`);
