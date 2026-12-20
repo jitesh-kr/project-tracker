@@ -8,6 +8,8 @@ import adminRoutes from './routes/admin.routes.js';
 import codingRoutes from './routes/coding.routes.js';
 import leaderboardRoutes from './routes/leaderboard.routes.js';
 import jobsRoutes from './routes/jobs.routes.js';
+import { initBot } from './bot/index.js';
+import { initScheduler } from './scheduler/index.js';
 
 initDatabase();
 
@@ -44,6 +46,11 @@ app.use('/api/coding', codingRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/jobs', jobsRoutes);
 
+// app.listen(PORT, () => {
+//   console.log(`[API] Server running on http://localhost:${PORT} (TZ: ${process.env.TZ || 'Asia/Kolkata'})`);
+// });
 app.listen(PORT, () => {
   console.log(`[API] Server running on http://localhost:${PORT} (TZ: ${process.env.TZ || 'Asia/Kolkata'})`);
+  initBot();
+  initScheduler();
 });
