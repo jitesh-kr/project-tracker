@@ -99,4 +99,23 @@ router.get('/users/:userId/overview', (req, res) => {
   res.json({ user, codingProblems, jobApplications });
 });
 
+
+// POST /api/admin/users/:userId/reset-password
+router.post('/users/:userId/reset-password', async (req, res) => {
+  const userId = Number(req.params.userId);
+  const { new_password } = req.body;
+
+  if (!new_password || new_password.length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  }
+
+  const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+
+  const hash = await bcrypt.hash(new_password, 10);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
+
+  res.json({ status: 'updated' });
+});
+
 export default router;
