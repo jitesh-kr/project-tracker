@@ -14,7 +14,7 @@ export function requireAuth(req, res, next) {
       SELECT id, email, display_name, role, leaderboard_visibility, telegram_chat_id, is_active
       FROM users
       WHERE id = ?
-    `).get(payload.sub);
+    `).get(payload.userId || payload.sub);
 
     if (!user || !user.is_active) {
       return res.status(401).json({ error: 'Invalid or deactivated account' });

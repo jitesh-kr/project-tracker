@@ -228,3 +228,4 @@ router.post('/sync', async (req, res) => {
   const summary = await syncUserCodingPlatforms(db, user);
   res.json(summary);
 });
+export default router;
