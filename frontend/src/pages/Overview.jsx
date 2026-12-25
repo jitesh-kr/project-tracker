@@ -11,8 +11,8 @@ export default function Overview() {
   useEffect(() => {
     Promise.allSettled([
       api.get('/coding/problems'),
-      api.get('/coding/heatmap'),
-      api.get('/coding/goal'),
+      api.get('/coding/stats'),
+      api.get('/coding/goals'),
       api.get('/jobs'),
     ]).then(([prob, heat, goal, jobs]) => {
       const pList = prob.status === 'fulfilled' ? prob.value.data.problems || prob.value.data || [] : [];

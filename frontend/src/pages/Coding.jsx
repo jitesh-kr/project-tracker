@@ -64,8 +64,8 @@ export default function Coding() {
     try {
       const [probRes, heatRes, goalRes, lbRes] = await Promise.allSettled([
         api.get('/coding/problems'),
-        api.get('/coding/heatmap'),
-        api.get('/coding/goal'),
+        api.get('/coding/stats'),
+        api.get('/coding/goals'),
         api.get('/leaderboard'),
       ]);
 
@@ -165,7 +165,7 @@ export default function Coding() {
     e.preventDefault();
     setGoalMsg('');
     try {
-      await api.put('/coding/goal', {
+      await api.put('/coding/goals', {
         daily_target: Number(goal.daily_target),
         reminder_time: goal.reminder_time,
         reminders_enabled: Boolean(goal.reminders_enabled),
