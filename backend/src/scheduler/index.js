@@ -2,6 +2,7 @@ import cron from 'node-cron';
 import { db } from '../db/index.js';
 import { sendDM, buildSummaryMessage } from '../bot/index.js';
 import { todayIST } from '../utils/time.js';
+import { syncUserCodingPlatforms } from '../utils/codingPlatforms.js';
 
 function currentISTHHMM() {
   return new Intl.DateTimeFormat('en-GB', {
@@ -133,6 +134,26 @@ export function initScheduler() {
         .all();
       for (const u of users) {
         await sendDM(u.telegram_chat_id, buildSummaryMessage(u.id, 'monthly'));
+      }
+    },
+    { timezone: 'Asia/Kolkata' }
+  );
+
+  // 4. Every 15 minutes — auto-sync LeetCode & Codeforces for linked users (IST)
+  cron.schedule(
+    '*/15 * * * *',
+    async () => {
+      const users = db
+        .prepare(
+          `SELECT id, leetcode_username, codeforces_handle FROM users
+           WHERE is_active = 1 AND (leetcode_username IS NOT NULL OR codeforces_handle IS NOT NULL)`
+        )
+        .all();
+
+      for (const u of users) {
+        await syncUserCodingPlatforms(db, u).catch((err) =>
+          console.error(`[SYNC] User ${u.id} failed:`, err.message)
+        );
       }
     },
     { timezone: 'Asia/Kolkata' }

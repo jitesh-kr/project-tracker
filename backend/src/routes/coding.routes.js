@@ -3,6 +3,11 @@ import { db } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
 import { nowISTISO, toISTDateKey, shiftDateKey } from '../utils/time.js';
 import { normalizeProblemUrl } from '../utils/url.js';
+import {
+  syncUserCodingPlatforms,
+  fetchLeetCodeProfile,
+  fetchCodeforcesProfile,
+} from '../utils/codingPlatforms.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -133,7 +138,7 @@ router.put('/goals', (req, res) => {
   res.json(getUserGoal(req.user.id));
 });
 
-// GET /api/coding/stats — Streak, today's progress, difficulty breakdown & 365-day heatmap
+// GET /api/coding/stats — Streak, today's progress, difficulty breakdown & 180-day heatmap
 router.get('/stats', (req, res) => {
   const goal = getUserGoal(req.user.id);
   const rows = db.prepare(`
@@ -189,4 +194,37 @@ router.get('/stats', (req, res) => {
   });
 });
 
-export default router;
+// GET /api/coding/profiles — Live LeetCode & Codeforces profile stats
+router.get('/profiles', async (req, res) => {
+  const user = db
+    .prepare('SELECT id, leetcode_username, codeforces_handle FROM users WHERE id = ?')
+    .get(req.user.id);
+
+  const [leetcode, codeforces] = await Promise.all([
+    user.leetcode_username ? fetchLeetCodeProfile(user.leetcode_username).catch(() => null) : null,
+    user.codeforces_handle ? fetchCodeforcesProfile(user.codeforces_handle).catch(() => null) : null,
+  ]);
+
+  res.json({
+    leetcode_username: user.leetcode_username || '',
+    codeforces_handle: user.codeforces_handle || '',
+    leetcode,
+    codeforces,
+  });
+});
+
+// POST /api/coding/sync — Manually sync today's solved problems from LeetCode & Codeforces
+router.post('/sync', async (req, res) => {
+  const user = db
+    .prepare('SELECT id, leetcode_username, codeforces_handle FROM users WHERE id = ?')
+    .get(req.user.id);
+
+  if (!user.leetcode_username && !user.codeforces_handle) {
+    return res.status(400).json({
+      error: 'Link your LeetCode username or Codeforces handle in Settings first.',
+    });
+  }
+
+  const summary = await syncUserCodingPlatforms(db, user);
+  res.json(summary);
+});

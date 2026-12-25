@@ -10,6 +10,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { api } from '../api/client';
+import PlatformSyncCard from '../components/PlatformSyncCard';
 
 const DIFF_STYLES = {
   EASY: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
@@ -186,7 +187,7 @@ export default function Coding() {
         <div>
           <h2 className="text-2xl font-bold text-white">Coding Tracker</h2>
           <p className="text-sm text-slate-400 mt-0.5">
-            Track LeetCode problems, daily goals, streaks (IST), and team leaderboard.
+            Track LeetCode &amp; Codeforces problems, daily goals, streaks (IST), and team leaderboard.
           </p>
         </div>
 
@@ -211,6 +212,9 @@ export default function Coding() {
           </div>
         </div>
       </div>
+
+      {/* Connected Coding Platforms (LeetCode & Codeforces Auto-Sync) */}
+      <PlatformSyncCard onSynced={loadAll} />
 
       {/* Heatmap Card */}
       <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
@@ -325,7 +329,7 @@ export default function Coding() {
         <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between">
           <div>
             <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-              <Target className="w-4 h-4 text-emerald-400" /> Daily Goal & Reminder
+              <Target className="w-4 h-4 text-emerald-400" /> Daily Goal &amp; Reminder
             </h3>
             <form onSubmit={handleSaveGoal} className="space-y-4">
               <div>

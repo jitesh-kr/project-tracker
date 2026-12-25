@@ -20,5 +20,15 @@ export function initDatabase() {
   const schemaPath = path.join(__dirname, 'schema.sql');
   const schemaSql = fs.readFileSync(schemaPath, 'utf8');
   db.exec(schemaSql);
+
+  // Safely add LeetCode & Codeforces columns to existing DBs
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!userCols.includes('leetcode_username')) {
+    db.exec('ALTER TABLE users ADD COLUMN leetcode_username TEXT');
+  }
+  if (!userCols.includes('codeforces_handle')) {
+    db.exec('ALTER TABLE users ADD COLUMN codeforces_handle TEXT');
+  }
+
   console.log(`[DB] SQLite initialized in WAL mode at ${dbPath}`);
 }

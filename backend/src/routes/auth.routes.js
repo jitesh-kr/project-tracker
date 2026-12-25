@@ -16,73 +16,111 @@ const COOKIE_OPTIONS = {
 
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
-    return res.status(400).json({ error: 'Email and password are required' });
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    const user = db.prepare(`
+      SELECT id, email, password_hash, display_name, role, leaderboard_visibility,
+             telegram_chat_id, leetcode_username, codeforces_handle, is_active
+      FROM users
+      WHERE email = ?
+    `).get(email.trim().toLowerCase());
+
+    if (!user || !user.is_active) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    const match = await bcrypt.compare(password, user.password_hash);
+    if (!match) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    const token = jwt.sign(
+      { userId: user.id, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+    );
+
+    res.cookie('token', token, COOKIE_OPTIONS);
+
+    const { password_hash, ...safeUser } = user;
+    res.json({
+      user: {
+        ...safeUser,
+        telegram_linked: Boolean(user.telegram_chat_id),
+      },
+    });
+  } catch (err) {
+    console.error('[AUTH] Login error:', err);
+    res.status(500).json({ error: 'Internal server error' });
   }
-
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email.trim());
-  if (!user || !user.is_active) {
-    return res.status(401).json({ error: 'Invalid email or password' });
-  }
-
-  const valid = await bcrypt.compare(password, user.password_hash);
-  if (!valid) {
-    return res.status(401).json({ error: 'Invalid email or password' });
-  }
-
-  const token = jwt.sign(
-    { sub: user.id, role: user.role },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
-  );
-
-  res.cookie('token', token, COOKIE_OPTIONS);
-  res.json({
-    user: {
-      id: user.id,
-      email: user.email,
-      display_name: user.display_name,
-      role: user.role,
-      leaderboard_visibility: user.leaderboard_visibility,
-      telegram_linked: Boolean(user.telegram_chat_id),
-    },
-  });
 });
 
 // POST /api/auth/logout
 router.post('/logout', (req, res) => {
   res.clearCookie('token', { httpOnly: true, sameSite: 'lax' });
-  res.json({ status: 'logged_out' });
+  res.json({ message: 'Logged out' });
 });
 
 // GET /api/auth/me
 router.get('/me', requireAuth, (req, res) => {
+  const user = db.prepare(`
+    SELECT id, email, display_name, role, leaderboard_visibility,
+           telegram_chat_id, leetcode_username, codeforces_handle, is_active
+    FROM users
+    WHERE id = ?
+  `).get(req.user.id);
+
+  if (!user) return res.status(404).json({ error: 'User not found' });
+
   res.json({
     user: {
-      ...req.user,
-      telegram_linked: Boolean(req.user.telegram_chat_id),
+      ...user,
+      telegram_linked: Boolean(user.telegram_chat_id),
     },
   });
 });
 
-// PATCH /api/auth/me/privacy
-router.patch('/me/privacy', requireAuth, (req, res) => {
-  const { leaderboard_visibility } = req.body;
+// PATCH /api/auth/preferences (update leaderboard visibility & coding platform handles)
+router.patch('/preferences', requireAuth, (req, res) => {
+  const { leaderboard_visibility, leetcode_username, codeforces_handle } = req.body || {};
   const allowed = ['PUBLIC', 'ANONYMOUS', 'HIDDEN'];
-  if (!allowed.includes(leaderboard_visibility)) {
-    return res.status(400).json({ error: 'Must be PUBLIC, ANONYMOUS, or HIDDEN' });
+
+  if (leaderboard_visibility !== undefined) {
+    if (!allowed.includes(leaderboard_visibility)) {
+      return res.status(400).json({ error: 'Must be PUBLIC, ANONYMOUS, or HIDDEN' });
+    }
+    db.prepare(`UPDATE users SET leaderboard_visibility = ? WHERE id = ?`)
+      .run(leaderboard_visibility, req.user.id);
   }
 
-  db.prepare('UPDATE users SET leaderboard_visibility = ? WHERE id = ?')
-    .run(leaderboard_visibility, req.user.id);
+  if (leetcode_username !== undefined) {
+    const cleanLC = String(leetcode_username || '').trim() || null;
+    db.prepare(`UPDATE users SET leetcode_username = ? WHERE id = ?`)
+      .run(cleanLC, req.user.id);
+  }
 
-  res.json({ leaderboard_visibility });
+  if (codeforces_handle !== undefined) {
+    const cleanCF = String(codeforces_handle || '').trim() || null;
+    db.prepare(`UPDATE users SET codeforces_handle = ? WHERE id = ?`)
+      .run(cleanCF, req.user.id);
+  }
+
+  const updated = db.prepare(`
+    SELECT leaderboard_visibility, leetcode_username, codeforces_handle
+    FROM users
+    WHERE id = ?
+  `).get(req.user.id);
+
+  res.json(updated);
 });
 
-// POST /api/auth/telegram-link-code
+// POST /api/auth/telegram-link-code (one-time code valid for 10 mins)
 router.post('/telegram-link-code', requireAuth, (req, res) => {
-  const code = `LINK-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const code = crypto.randomInt(100000, 999999).toString();
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
   db.prepare(`
@@ -91,7 +129,11 @@ router.post('/telegram-link-code', requireAuth, (req, res) => {
     WHERE id = ?
   `).run(code, expiresAt, req.user.id);
 
-  res.json({ code, expires_at: expiresAt });
+  res.json({
+    code,
+    expiresAt,
+    instruction: `Send "/start ${code}" to the shared Telegram bot within 10 minutes.`,
+  });
 });
 
 export default router;
