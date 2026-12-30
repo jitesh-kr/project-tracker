@@ -7,6 +7,8 @@ import {
   syncUserCodingPlatforms,
   fetchLeetCodeProfile,
   fetchCodeforcesProfile,
+  fetchLeetCodeCalendar,
+  fetchCodeforcesCalendar,
 } from '../utils/codingPlatforms.js';
 
 const router = express.Router();
@@ -139,7 +141,7 @@ router.put('/goals', (req, res) => {
 });
 
 // GET /api/coding/stats — Streak, today's progress, difficulty breakdown & 180-day heatmap
-router.get('/stats', (req, res) => {
+router.get('/stats', async (req, res) => {
   const goal = getUserGoal(req.user.id);
   const rows = db.prepare(`
     SELECT difficulty, solved_at
@@ -148,36 +150,65 @@ router.get('/stats', (req, res) => {
     ORDER BY solved_at DESC
   `).all(req.user.id);
 
-  const countsByDay = {};
+  const localCountsByDay = {};
   const byDifficulty = { EASY: 0, MEDIUM: 0, HARD: 0 };
 
   for (const row of rows) {
     const dayKey = toISTDateKey(row.solved_at);
-    countsByDay[dayKey] = (countsByDay[dayKey] || 0) + 1;
+    localCountsByDay[dayKey] = (localCountsByDay[dayKey] || 0) + 1;
     if (byDifficulty[row.difficulty] !== undefined) byDifficulty[row.difficulty] += 1;
   }
 
+  const user = db
+    .prepare('SELECT leetcode_username, codeforces_handle FROM users WHERE id = ?')
+    .get(req.user.id);
+
+  const [lcRes, cfRes] = await Promise.allSettled([
+    user?.leetcode_username ? fetchLeetCodeCalendar(user.leetcode_username) : Promise.resolve({}),
+    user?.codeforces_handle ? fetchCodeforcesCalendar(user.codeforces_handle) : Promise.resolve({}),
+  ]);
+
+  const lcCalendar = lcRes.status === 'fulfilled' && lcRes.value ? lcRes.value : {};
+  const cfCalendar = cfRes.status === 'fulfilled' && cfRes.value ? cfRes.value : {};
+
   const todayKey = toISTDateKey();
-  const todayCount = countsByDay[todayKey] || 0;
 
-  // Calculate current streak (counting days with >= 1 solved problem)
-  let streak = 0;
-  let cursor = todayCount > 0 ? todayKey : shiftDateKey(todayKey, -1);
-  while (countsByDay[cursor] > 0) {
-    streak += 1;
-    cursor = shiftDateKey(cursor, -1);
-  }
-
-  // Build 180-day heatmap with orange-yellow (PARTIAL) vs green (MET) status
+  // Build 180-day merged heatmap with orange-yellow (PARTIAL) vs green (MET) status
   const days = [];
   for (let i = 179; i >= 0; i--) {
     const date = shiftDateKey(todayKey, -i);
-    const count = countsByDay[date] || 0;
+    const localCount = localCountsByDay[date] || 0;
+    const lcCount = Number(lcCalendar[date] || 0);
+    const cfCount = Number(cfCalendar[date] || 0);
+    const count = Math.max(localCount, lcCount + cfCount);
+
     let status = 'NONE';
     if (count >= goal.daily_target) status = 'MET';       // Green
     else if (count >= 1) status = 'PARTIAL';              // Orange-Yellow
 
     days.push({ date, count, status });
+  }
+
+  const todayCount = days[days.length - 1]?.count || 0;
+
+  // Recalculate currentStreak & longestStreak from the merged 180-day heatmap
+  let longestStreak = 0;
+  let run = 0;
+  for (const day of days) {
+    if (day.count > 0) {
+      run += 1;
+      if (run > longestStreak) longestStreak = run;
+    } else {
+      run = 0;
+    }
+  }
+
+  let currentStreak = 0;
+  let idx = days.length - 1;
+  if (idx >= 0 && days[idx].count === 0) idx -= 1;
+  while (idx >= 0 && days[idx].count > 0) {
+    currentStreak += 1;
+    idx -= 1;
   }
 
   res.json({
@@ -187,7 +218,8 @@ router.get('/stats', (req, res) => {
       target: goal.daily_target,
       status: todayCount >= goal.daily_target ? 'MET' : todayCount >= 1 ? 'PARTIAL' : 'NONE',
     },
-    currentStreak: streak,
+    currentStreak,
+    longestStreak,
     totalSolved: rows.length,
     byDifficulty,
     heatmap: days,
