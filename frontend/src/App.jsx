@@ -13,8 +13,11 @@ function ProtectedRoute({ children, adminOnly = false }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-slate-400 text-sm">
-        Loading...
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#0b0f19] text-slate-400">
+        <div className="w-7 h-7 rounded-full border-2 border-slate-800 border-t-emerald-400 animate-spin" />
+        <span className="text-xs font-medium tracking-wide text-slate-500">
+          Loading workspace...
+        </span>
       </div>
     );
   }
