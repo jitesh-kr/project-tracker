@@ -69,7 +69,7 @@ export default function Overview() {
 
   const maxLeaderboardSolved = Math.max(
     1,
-    ...leaderboard.map((row) => Number(row.total_solved ?? row.count ?? 0))
+    ...leaderboard.map((row) => Number(row.totalSolved ?? 0))
   );
 
   const [formattedDate] = useState(() =>
@@ -216,32 +216,55 @@ export default function Overview() {
           ) : (
             <div className="space-y-2.5">
               {leaderboard.map((row, idx) => {
-                const solved = Number(row.total_solved ?? row.count ?? 0);
-                const pct = Math.max(4, Math.round((solved / maxLeaderboardSolved) * 100));
+                const rank = Number(row.rank ?? idx + 1);
+                const solved = Number(row.totalSolved ?? 0);
+                const easy = Number(row.easy ?? 0);
+                const medium = Number(row.medium ?? 0);
+                const hard = Number(row.hard ?? 0);
+                const isAnonymous = Boolean(row.isAnonymous);
+                const isCurrentUser = Boolean(row.isCurrentUser);
+                const displayName = row.displayName || (isAnonymous ? 'Anonymous' : `Coder #${rank}`);
+                const pct =
+                  solved > 0
+                    ? Math.max(4, Math.round((solved / maxLeaderboardSolved) * 100))
+                    : 0;
                 const rankBadge =
-                  idx === 0
+                  rank === 1
                     ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                    : idx === 1
+                    : rank === 2
                     ? 'bg-slate-400/15 text-slate-200 border-slate-400/30'
-                    : idx === 2
+                    : rank === 3
                     ? 'bg-orange-500/15 text-orange-300 border-orange-500/30'
                     : 'bg-slate-800/70 text-slate-400 border-slate-700/70';
 
                 return (
                   <div
-                    key={row.user_id || idx}
-                    className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-2"
+                    key={`${rank}-${displayName}-${idx}`}
+                    className={`p-3 rounded-xl border space-y-2 ${
+                      isCurrentUser
+                        ? 'bg-emerald-500/[0.06] border-emerald-500/30'
+                        : 'bg-slate-950/60 border-slate-800/80'
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
                           className={`w-6 h-6 rounded-md border text-[11px] font-bold flex items-center justify-center tabular-nums shrink-0 ${rankBadge}`}
                         >
-                          {idx + 1}
+                          {rank}
                         </span>
-                        <span className="text-sm font-medium text-white truncate">
-                          {row.display_name || row.name || `Coder #${idx + 1}`}
+                        <span
+                          className={`text-sm font-medium truncate ${
+                            isAnonymous ? 'text-slate-300 italic' : 'text-white'
+                          }`}
+                        >
+                          {displayName}
                         </span>
+                        {isCurrentUser && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-medium text-emerald-300 shrink-0">
+                            You
+                          </span>
+                        )}
                       </div>
                       <span className="text-xs font-semibold text-emerald-400 tabular-nums shrink-0">
                         {solved} <span className="text-slate-500 font-normal">solved</span>
@@ -250,10 +273,21 @@ export default function Overview() {
                     <div className="h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
-                          idx === 0 ? 'bg-amber-400' : 'bg-emerald-500/80'
+                          rank === 1 ? 'bg-amber-400' : 'bg-emerald-500/80'
                         }`}
                         style={{ width: `${pct}%` }}
                       />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[10px] font-medium tabular-nums">
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                        Easy {easy}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400">
+                        Med {medium}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/20 text-rose-400">
+                        Hard {hard}
+                      </span>
                     </div>
                   </div>
                 );
