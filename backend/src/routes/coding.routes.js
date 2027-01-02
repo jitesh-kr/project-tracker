@@ -155,10 +155,11 @@ router.get('/stats', async (req, res) => {
 
   for (const row of rows) {
     const dayKey = toISTDateKey(row.solved_at);
-    localCountsByDay[dayKey] = (localCountsByDay[dayKey] || 0) + 1;
+    if (dayKey) {
+      localCountsByDay[dayKey] = (localCountsByDay[dayKey] || 0) + 1;
+    }
     if (byDifficulty[row.difficulty] !== undefined) byDifficulty[row.difficulty] += 1;
   }
-
   const user = db
     .prepare('SELECT leetcode_username, codeforces_handle FROM users WHERE id = ?')
     .get(req.user.id);

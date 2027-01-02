@@ -1,7 +1,6 @@
 const IST_TZ = 'Asia/Kolkata';
 
-//  Returns current timestamp formatted as ISO-like IST string: "2026-12-20T17:05:00+05:30"
- 
+// Returns current timestamp formatted as ISO-like IST string: "2026-12-20T00:09:35+05:30"
 export function nowISTISO(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: IST_TZ,
@@ -12,17 +11,20 @@ export function nowISTISO(date = new Date()) {
     minute: '2-digit',
     second: '2-digit',
     hour12: false,
+    hourCycle: 'h23',
   }).formatToParts(date);
 
-  const get = (type) => parts.find((p) => p.type === type)?.value;
-  return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}:${get('second')}+05:30`;
+  const get = (type) => parts.find((p) => p.type === type)?.value || '00';
+  const hour = get('hour') === '24' ? '00' : get('hour');
+  return `${get('year')}-${get('month')}-${get('day')}T${hour}:${get('minute')}:${get('second')}+05:30`;
 }
 
-
-//  Returns "YYYY-MM-DD" in IST for any Date object or ISO string.
- 
+// Returns "YYYY-MM-DD" in IST for any Date object or ISO string, or null if invalid.
 export function toISTDateKey(input = new Date()) {
+  if (input === null || input === undefined || input === '') return null;
   const date = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(date.getTime())) return null;
+
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: IST_TZ,
     year: 'numeric',
